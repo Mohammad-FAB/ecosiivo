@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pem
+*.key
+.env
+.env.*
+imports/
+*.zip
+*.tar.gz
+library-download-request.json
