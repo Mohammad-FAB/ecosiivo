@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 CONFIG = Path("/etc/nginx/conf.d/ecosiivo.conf")
@@ -96,15 +97,28 @@ def verify_policy():
         if status != 200 or not etag or not headers.get("last-modified"):
             raise RuntimeError(f"{path}: expected HTTP 200, ETag and Last-Modified")
         conditional_status, conditional_headers = response(path, etag)
-        for actual_headers in (headers, conditional_headers):
-            policy = ", ".join(actual_headers.get("cache-control", []))
-            if "no-cache" not in [part.strip().lower() for part in policy.split(",")]:
-                raise RuntimeError(f"{path}: expected Cache-Control: no-cache, got {policy!r}")
-            if re.search(r"(?i)\bimmutable\b|\b(?:s-maxage|max-age)\s*=\s*[1-9]", policy):
-                raise RuntimeError(f"{path}: conflicting cache policy: {policy!r}")
         if conditional_status != 304:
             raise RuntimeError(f"{path}: conditional GET returned {conditional_status}, not 304")
+        for code, actual_headers in ((status, headers), (conditional_status, conditional_headers)):
+            policy = ", ".join(actual_headers.get("cache-control", []))
+            if "no-cache" not in [part.strip().lower() for part in policy.split(",")]:
+                raise RuntimeError(f"{path}: HTTP {code}: expected Cache-Control: no-cache, got {policy!r}")
+            if re.search(r"(?i)\bimmutable\b|\b(?:s-maxage|max-age)\s*=\s*[1-9]", policy):
+                raise RuntimeError(f"{path}: HTTP {code}: conflicting cache policy: {policy!r}")
         print(f"PASS {path}: 200 with ETag; conditional GET 304; no-cache")
+
+
+def verify_after_reload(attempts=10, delay=2):
+    """Nginx reload is asynchronous; wait for new workers before rolling back."""
+    for attempt in range(1, attempts + 1):
+        try:
+            verify_policy()
+            return
+        except (RuntimeError, subprocess.SubprocessError, OSError, ValueError, IndexError) as error:
+            if attempt == attempts:
+                raise
+            print(f"Verification attempt {attempt}/{attempts}: {error}. Retrying in {delay}s.", flush=True)
+            time.sleep(delay)
 
 
 def main():
@@ -138,7 +152,7 @@ def main():
         atomic_write(CONFIG, updated, original_stat)
         run("nginx", "-t")
         run("systemctl", "reload", "nginx")
-        verify_policy()
+        verify_after_reload()
     except (Exception, KeyboardInterrupt):
         print("Cache change failed; restoring previous config.", flush=True)
         atomic_write(CONFIG, original, original_stat)

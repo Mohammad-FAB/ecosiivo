@@ -64,5 +64,21 @@ class CacheTests(unittest.TestCase):
                 cache.verify_policy()
 
 
+    def test_reload_waits_for_new_worker(self):
+        with patch.object(cache, "verify_policy", side_effect=[RuntimeError("old worker"), None]) as verify, \
+                patch.object(cache.time, "sleep") as sleep:
+            cache.verify_after_reload(attempts=3, delay=2)
+            self.assertEqual(verify.call_count, 2)
+            sleep.assert_called_once_with(2)
+
+    def test_reload_keeps_rollback_on_persistent_failure(self):
+        with patch.object(cache, "verify_policy", side_effect=RuntimeError("wrong header")) as verify, \
+                patch.object(cache.time, "sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "wrong header"):
+                cache.verify_after_reload(attempts=3, delay=2)
+            self.assertEqual(verify.call_count, 3)
+            self.assertEqual(sleep.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
