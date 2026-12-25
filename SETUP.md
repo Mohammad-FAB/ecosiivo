@@ -61,7 +61,7 @@ Paste it directly into GitHub's `DEPLOY_SSH_KEY` secret field. Do not paste it i
 Set-Clipboard -Value ""
 ```
 
-## 4. Test locally, then enable and test from GitHub
+## 4. Test the connection and publish
 
 From local PowerShell:
 
@@ -71,9 +71,11 @@ ssh -i "$env:USERPROFILE\.ssh\ecosiivo-github-deploy" -o IdentitiesOnly=yes ecos
 
 It should return JSON with `status: connected`. A normal interactive shell and SCP/SFTP with this key are deliberately unavailable. Only the deployment protocol is permitted. If a host authenticity prompt appears, compare it with the known server identity before accepting.
 
-Once the key is working and `website/` contains the complete site, create the Actions repository VARIABLE `DEPLOY_ENABLED` with value `true` at https://github.com/Mohammad-FAB/ecosiivo/settings/variables/actions .
+Go to Actions > Check DigitalOcean connection > Run workflow to test the saved secrets without changing the website. This check has passed for this installation.
 
-Go to Actions > Check and deploy Ecosiivo > Run workflow and choose `status`. This confirms GitHub can reach the server with the stored secrets. Then run it again with `deploy` for the first real release. A push to `main` affecting website/deployment files will deploy automatically after this flag is enabled; pull requests run checks without production credentials.
+Automatic publishing is enabled by default after connection verification. A push to `main` affecting website/deployment files validates and publishes the release; pull requests run checks without production credentials. You can also use Actions > Check and deploy Ecosiivo > Run workflow with `status`, `deploy` or `rollback`.
+
+To pause production deployments, create the Actions repository VARIABLE `DEPLOY_ENABLED` with value `false` at https://github.com/Mohammad-FAB/ecosiivo/settings/variables/actions . Remove the variable or set it to `true` to resume.
 
 If the workflow file cannot be added by the connected GitHub App because workflow-write permissions are missing, the owner must save that exact reviewed file through GitHub's editor or grant the app the required workflow permission. Do not use a personal access token in chat to work around an access rejection.
 

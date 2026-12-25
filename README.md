@@ -6,7 +6,7 @@ Website source: `website/` (plain HTML, CSS, JavaScript and images; no build ste
 
 ## Deployment setup
 
-See [SETUP.md](SETUP.md) for the one-time Windows key, server account and GitHub secrets setup. The workflow is intentionally gated by the `DEPLOY_ENABLED` repository variable, which is not yet set by this project.
+See [SETUP.md](SETUP.md) for the one-time Windows key, server account and GitHub secrets setup. The restricted server account and GitHub Secrets have been verified with a successful GitHub-to-server status check. Automatic publishing is enabled by default. Set the Actions repository variable `DEPLOY_ENABLED` to `false` to pause production deployments; remove it or set it to `true` to resume.
 
 Publishing a change to `main` after setup validates the static website, transfers a release through the dedicated restricted SSH account and switches the `current` symlink atomically. HTTPS checks compare the served pages with the uploaded release; failure restores the previous link. No root login or routine Nginx reload is needed for subsequent website updates.
 

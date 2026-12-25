@@ -6,7 +6,7 @@
 - Prices and card labels can appear in both HTML detail pages and `website/page-fragments.js`. Update all affected occurrences. Service selection is shared with the contact form.
 - Airbnb and moving-cleaning images must stay distinct. The Airbnb page uses `airbnb-bedroom.jpg`.
 - Run `python3 ops/validate_site.py website` for site changes. Run `python3 -m unittest discover -s tests -v` and `bash -n ops/setup-server.sh` for deployment changes.
-- A push to `main` can deploy after the owner sets `DEPLOY_ENABLED=true`. Respect whether the user's request authorizes publication. Use a branch/PR for review-only work.
+- A push to `main` deploys automatically unless the Actions repository variable `DEPLOY_ENABLED` is `false`. Respect whether the user's request authorizes publication. Use a branch/PR for review-only work.
 - Deployment credentials belong only in GitHub Actions Secrets. Never print secret values or commit private keys. The deployment account is `ecosiivo-deploy`; no root credential is required for routine publishing.
 - Check the actual workflow outcome and public site after publishing; report a blocker instead of claiming deployment succeeded without evidence.
 - The current quote form opens a prepared email in the visitor's email application. Do not describe it as a backend form or claim that a message was received/stored.

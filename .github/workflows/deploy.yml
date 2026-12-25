@@ -45,7 +45,7 @@ jobs:
   publish:
     needs: check
     if: >-
-      vars.DEPLOY_ENABLED == 'true' &&
+      vars.DEPLOY_ENABLED != 'false' &&
       github.ref == 'refs/heads/main' &&
       github.event_name != 'pull_request'
     runs-on: ubuntu-latest
