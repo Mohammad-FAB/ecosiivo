@@ -1,0 +1,92 @@
+name: Check and deploy Ecosiivo
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'ops/**'
+      - 'tests/**'
+      - '.github/workflows/deploy.yml'
+  pull_request:
+    paths:
+      - 'website/**'
+      - 'ops/**'
+      - 'tests/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Deployment operation
+        type: choice
+        options: [status, deploy, rollback]
+        default: status
+permissions:
+  contents: read
+concurrency:
+  group: ecosiivo-production
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check deployment helper
+        run: |
+          bash -n ops/setup-server.sh
+          python3 -m unittest discover -s tests -v
+      - name: Check website when imported
+        shell: bash
+        run: |
+          if [[ -d website ]]; then
+            python3 ops/validate_site.py website
+          else
+            echo 'Website import is pending; deployment remains disabled.'
+          fi
+  publish:
+    needs: check
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      OPERATION: ${{ github.event.inputs.operation || 'deploy' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Prepare dedicated SSH credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Missing DEPLOY_HOST}"
+          : "${DEPLOY_USER:?Missing DEPLOY_USER}"
+          : "${DEPLOY_SSH_KEY:?Missing DEPLOY_SSH_KEY}"
+          : "${DEPLOY_KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS}"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ecosiivo-ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/ecosiivo-ssh/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > "$RUNNER_TEMP/ecosiivo-ssh/known_hosts"
+      - name: Publish or inspect release
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh_options=(-i "$RUNNER_TEMP/ecosiivo-ssh/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ecosiivo-ssh/known_hosts" -o ConnectTimeout=20)
+          case "$OPERATION" in
+            deploy)
+              python3 ops/validate_site.py website
+              tar -czf "$RUNNER_TEMP/ecosiivo-site.tar.gz" -C website .
+              ssh "${ssh_options[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "deploy $GITHUB_SHA" < "$RUNNER_TEMP/ecosiivo-site.tar.gz"
+              ;;
+            status|rollback)
+              ssh "${ssh_options[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "$OPERATION"
+              ;;
+            *) echo 'Invalid operation' >&2; exit 1 ;;
+          esac
+      - name: Remove temporary credentials
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/ecosiivo-ssh"
