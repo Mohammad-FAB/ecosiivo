@@ -79,6 +79,19 @@ To pause production deployments, create the Actions repository VARIABLE `DEPLOY_
 
 If the workflow file cannot be added by the connected GitHub App because workflow-write permissions are missing, the owner must save that exact reviewed file through GitHub's editor or grant the app the required workflow permission. Do not use a personal access token in chat to work around an access rejection.
 
+## One-time browser cache policy
+
+The site uses fixed URLs for HTML, CSS, JavaScript and images. Configure Nginx to require revalidation rather than allowing freshness to be inferred from `Last-Modified`. On the DigitalOcean server, download and inspect `ops/configure-nginx-cache.py` from a reviewed commit, then run as root:
+
+```bash
+python3 /root/ecosiivo-deploy-setup/configure-nginx-cache.py --dry-run
+python3 /root/ecosiivo-deploy-setup/configure-nginx-cache.py
+```
+
+This targets the existing Ecosiivo configuration and stable document root, enables native ETags and exact modification-time checks, disables Nginx's open-file cache, and sets `expires -1` (HTTP `Cache-Control: no-cache`). It preserves existing routes, TLS and security headers. It refuses to overwrite an unexpected root or existing explicit cache rules, backs up the config, runs `nginx -t`, reloads Nginx, and checks representative public files via the local HTTPS origin. It restores the prior config if verification fails.
+
+The restricted GitHub deployment account cannot run this administrator operation. Once installed, routine deployments need no Nginx reload; clients revalidate their saved assets and receive `304` if unchanged. Previously cached files may need a one-time hard refresh if their browser has not contacted the origin yet.
+
 ## Maintenance
 
 Keep server updates, certificate renewal and backups active. The deployment account cannot perform those administrator tasks. GitHub-hosted runner usage is subject to the repository account's Actions terms/limits. Keep this dedicated private key in GitHub Secrets and your own secure storage; revoke/rotate its public key entry if access changes.
