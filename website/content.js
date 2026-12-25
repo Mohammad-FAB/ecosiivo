@@ -1,13 +1,18 @@
 (function(){
-const home=typeof render==='function';
+const home=document.body.dataset.page==='home';
 let current='fi';try{current=sessionStorage.getItem('ecosiivo-language')||'fi'}catch{}if(!['fi','en'].includes(current))current='fi';
 const q=(s)=>document.querySelector(s);
 function saveLanguage(){try{sessionStorage.setItem('ecosiivo-language',current)}catch{}}
-function translate(){document.documentElement.lang=current;document.querySelectorAll('[data-fi]').forEach(el=>el.innerHTML=el.dataset[current]);if(q('#lang'))q('#lang').textContent=current==='fi'?'EN':'FI';}
+function translate(){
+ document.documentElement.lang=current;
+ document.querySelectorAll('[data-fi]').forEach(el=>{const value=el.dataset[current];if(el.innerHTML!==value)el.innerHTML=value});
+ document.querySelectorAll('[data-alt-fi]').forEach(el=>{el.alt=el.dataset[current==='fi'?'altFi':'altEn']});
+ if(home)document.querySelectorAll('#service-list .service').forEach(card=>{const img=card.querySelector('img');const title=card.querySelector('h3');if(img&&title)img.alt=title.textContent});
+ if(q('#lang'))q('#lang').textContent=current==='fi'?'EN':'FI';
+}
 function makeMobileMenu(){const nav=q('header nav');if(!nav||q('.mobile-menu-toggle'))return;const btn=document.createElement('button');btn.className='mobile-menu-toggle';btn.type='button';btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','mobile-menu');btn.setAttribute('aria-label',current==='fi'?'Avaa valikko':'Open menu');btn.textContent='☰';nav.insertBefore(btn,q('#lang'));const panel=document.createElement('div');panel.className='menu-panel';panel.id='mobile-menu';panel.hidden=true;panel.innerHTML=[['index.html','Etusivu','Home'],['services.html','Palvelut','Services'],['pricing.html','Hinnasto','Pricing'],['about.html','Meistä','About us'],['areas.html','Palvelualueet','Service areas'],['tax.html','Kotitalousvähennys','Tax deduction'],['contact.html','Ota yhteyttä','Contact us']].map(a=>`<a href="${a[0]}" data-fi="${a[1]}" data-en="${a[2]}">${a[current==='fi'?1:2]}</a>`).join('');document.body.append(panel);btn.onclick=()=>{panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden))};document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;btn.setAttribute('aria-expanded','false')}})}
 function enhanceHome(){
- // The fragment owns the grid; its mount must not create another grid cell.
- q('#service-list').classList.remove('services');
+ // Mount the final shared service grid exactly once; never rebuild it on a language change.
  q('#service-list').innerHTML=serviceCardsHTML;
  q('#pricing').innerHTML=pricingSummaryHTML;
  const nav=q('.navlinks');if(nav)nav.innerHTML='<a href="services.html" data-fi="Palvelut" data-en="Services"></a><a href="pricing.html" data-fi="Hinnasto" data-en="Pricing"></a><a href="about.html" data-fi="Meistä" data-en="About us"></a><a href="contact.html" data-fi="Yhteystiedot" data-en="Contact"></a>';
@@ -19,8 +24,10 @@ function enhanceHome(){
 }
 function setupForm(){if(typeof serviceCatalog==='undefined'||!q('#service-select'))return;const select=q('#service-select');const prev=select.value;select.innerHTML=serviceCatalog.map(s=>`<option value="${s.key}">${s[current]}</option>`).join('');if(serviceCatalog.some(s=>s.key===prev))select.value=prev;const requested=new URLSearchParams(location.search).get('service');if(!select.dataset.initialized&&requested&&serviceCatalog.some(s=>s.key===requested)){select.value=requested;select.dataset.initialized='1'}
  q('#quote').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);const svc=serviceCatalog.find(s=>s.key===d.get('service'));const body=`${current==='fi'?'Nimi':'Name'}: ${d.get('name')}\nEmail: ${d.get('email')}\nPhone: ${d.get('phone')}\n${current==='fi'?'Palvelu':'Service'}: ${svc?svc[current]:d.get('service')}\nArea / size: ${d.get('area')}\n\n${d.get('message')}`;location.href='mailto:asiakaspalvelu@ecosiivo.fi?subject='+encodeURIComponent(current==='fi'?'Tarjouspyyntö – Ecosiivo':'Quote request – Ecosiivo')+'&body='+encodeURIComponent(body)};
- if(!home&&q('#privacy-open')){q('#privacy-open').onclick=e=>{e.preventDefault();q('#privacy').showModal()};q('#privacy-close').onclick=()=>q('#privacy').close()}
+ if(q('#privacy-open')&&q('#privacy')&&q('#privacy-close')){q('#privacy-open').onclick=e=>{e.preventDefault();q('#privacy').showModal()};q('#privacy-close').onclick=()=>q('#privacy').close()}
 }
-function update(){if(home){lang=current;render();enhanceHome()}translate();setupForm();const m=q('.mobile-menu-toggle');if(m)m.setAttribute('aria-label',current==='fi'?'Avaa valikko':'Open menu')}
+function update(){translate();setupForm();const m=q('.mobile-menu-toggle');if(m)m.setAttribute('aria-label',current==='fi'?'Avaa valikko':'Open menu')}
+if(home){enhanceHome();if(q('#year'))q('#year').textContent=new Date().getFullYear()}
 makeMobileMenu();if(q('#lang'))q('#lang').onclick=()=>{current=current==='fi'?'en':'fi';saveLanguage();update()};update();
 })();
+
